@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Helix — 3D Spiral Gallery</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "gsap": "/node_modules/gsap/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Subtle dark grid + radial vignette background -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <!-- WebGL 3D Canvas -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- Intro Loader -->
+  <div id="loader" class="loader">
+    <div class="loader-inner">
+      <div class="loader-orb"></div>
+      <div class="loader-meta">
+        <span class="loader-title">HELIX STUDIO</span>
+        <span id="loader-percent" class="loader-percent">00%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fixed HUD Overlay -->
+  <header class="hud-top">
+    <!-- Top-left glossy iridescent smiley orb -->
+    <button id="logo-orb" class="logo-orb" aria-label="Reset camera to center" title="Reset view">
+      <span class="orb-sphere">
+        <span class="orb-gloss"></span>
+        <svg class="orb-face" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <circle cx="15" cy="15.5" r="2.1" fill="#0b0b0c" />
+          <circle cx="25" cy="15.5" r="2.1" fill="#0b0b0c" />
+          <path d="M12.5 21.5C14.8 25.8 25.2 25.8 27.5 21.5" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+      </span>
+    </button>
+
+    <!-- Top-center spiral • list toggle -->
+    <nav class="mode-toggle" aria-label="Gallery layout">
+      <button id="btn-spiral" class="mode-btn is-active" data-mode="spiral">spiral</button>
+      <span class="mode-dot" aria-hidden="true"></span>
+      <button id="btn-list" class="mode-btn" data-mode="list">list</button>
+    </nav>
+
+    <!-- Top-right controls + menu pills -->
+    <div class="hud-top-right">
+      <button id="controls-btn" class="controls-pill" aria-expanded="false" aria-controls="controls-drawer" title="Customize helix parameters">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="21" x2="4" y2="14"></line>
+          <line x1="4" y1="10" x2="4" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12" y2="3"></line>
+          <line x1="20" y1="21" x2="20" y2="16"></line>
+          <line x1="20" y1="12" x2="20" y2="3"></line>
+          <line x1="1" y1="14" x2="7" y2="14"></line>
+          <line x1="9" y1="8" x2="15" y2="8"></line>
+          <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        <span>controls</span>
+      </button>
+      <button id="menu-btn" class="menu-pill" aria-expanded="false" aria-controls="menu-overlay">
+        <span class="menu-pill-text">menu</span>
+        <span class="menu-pill-dot" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Active Card Button (bottom center with live thumbnail) -->
+  <button id="card-caption" class="card-caption-btn" type="button" aria-live="polite" title="Open project details">
+    <span class="caption-thumb-wrap">
+      <canvas id="caption-thumb-canvas" width="72" height="72"></canvas>
+    </span>
+    <span id="caption-title" class="caption-title">Solaris Prism</span>
+  </button>
+
+  <!-- Bottom-left tilted Showreel Badge with orbiting text -->
+  <button id="showreel-badge" class="showreel-badge" aria-label="Play 2025 Showreel">
+    <div class="showreel-tilt">
+      <svg class="showreel-orbit-svg" viewBox="0 0 156 156" aria-hidden="true">
+        <defs>
+          <path id="showreel-path" d="M 28,12 H 128 A 16,16 0 0 1 144,28 V 128 A 16,16 0 0 1 128,144 H 28 A 16,16 0 0 1 12,128 V 28 A 16,16 0 0 1 28,12 Z" />
+        </defs>
+        <text class="showreel-orbit-text">
+          <textPath href="#showreel-path" startOffset="0%">
+            2025 • showreel • 2025 • showreel • 2025 • showreel • 2025 • showreel •
+            <animate attributeName="startOffset" from="0%" to="-50%" dur="14s" repeatCount="indefinite" />
+          </textPath>
+        </text>
+      </svg>
+      <div class="showreel-card">
+        <canvas id="showreel-mini-canvas" width="160" height="160"></canvas>
+        <div class="showreel-play-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+        </div>
+      </div>
+    </div>
+  </button>
+
+  <!-- Bottom-right Sound Toggle -->
+  <button id="sound-btn" class="sound-btn" aria-label="Toggle ambient sound" aria-pressed="false" title="Toggle sound">
+    <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"></polygon>
+      <line x1="22" y1="9" x2="16" y2="15"></line>
+      <line x1="16" y1="9" x2="22" y2="15"></line>
+    </svg>
+    <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </svg>
+  </button>
+
+  <!-- Collapsible Live Controls Drawer -->
+  <aside id="controls-drawer" class="controls-drawer" aria-hidden="true" aria-label="Helix Controls">
+    <div class="controls-header">
+      <div class="controls-title-wrap">
+        <span class="controls-dot"></span>
+        <h3 class="controls-title">Helix Controls</h3>
+      </div>
+      <button id="controls-close" class="controls-icon-btn" aria-label="Close controls">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="controls-scroll">
+      <!-- Media Upload Section -->
+      <section class="control-group">
+        <div class="control-group-header">
+          <span class="control-group-label">Images &amp; Videos</span>
+          <span id="upload-status" class="control-badge">14 procedural</span>
+        </div>
+        <label id="upload-dropzone" class="upload-dropzone" for="media-upload-input">
+          <input id="media-upload-input" type="file" accept="image/*,video/*" multiple hidden />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span class="upload-main">Drop images / videos or click</span>
+          <span class="upload-sub">WebP, PNG, JPG, MP4, WebM</span>
+        </label>
+        <button id="restore-art-btn" class="controls-sub-btn" hidden>Restore procedural artwork</button>
+      </section>
+
+      <!-- Layout Section -->
+      <section class="control-group">
+        <div class="control-group-header">
+          <span class="control-group-label">Layout</span>
+        </div>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Card Size</span>
+            <span id="val-cardSize" class="control-val">0.94×</span>
+          </div>
+          <input id="ctrl-cardSize" type="range" min="0.55" max="1.6" step="0.01" value="0.94" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Card Curve</span>
+            <span id="val-curveStrength" class="control-val">1.65×</span>
+          </div>
+          <input id="ctrl-curveStrength" type="range" min="0" max="2.6" step="0.05" value="1.65" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Corner Radius</span>
+            <span id="val-cornerRadius" class="control-val">0.085</span>
+          </div>
+          <input id="ctrl-cornerRadius" type="range" min="0" max="0.24" step="0.005" value="0.085" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Card Spacing</span>
+            <span id="val-yStep" class="control-val">0.80</span>
+          </div>
+          <input id="ctrl-yStep" type="range" min="0.25" max="1.6" step="0.02" value="0.80" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Helix Radius</span>
+            <span id="val-spiralRadius" class="control-val">4.35</span>
+          </div>
+          <input id="ctrl-spiralRadius" type="range" min="2.2" max="7.0" step="0.05" value="4.35" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Helix Turns</span>
+            <span id="val-turns" class="control-val">1.54</span>
+          </div>
+          <input id="ctrl-turns" type="range" min="0.5" max="3.2" step="0.05" value="1.54" />
+        </label>
+      </section>
+
+      <!-- Motion Section -->
+      <section class="control-group">
+        <div class="control-group-header">
+          <span class="control-group-label">Motion</span>
+        </div>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Rotation Speed</span>
+            <span id="val-speed" class="control-val">1.00×</span>
+          </div>
+          <input id="ctrl-speed" type="range" min="0.2" max="3.0" step="0.05" value="1.0" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Scroll Smoothing</span>
+            <span id="val-smoothing" class="control-val">0.08</span>
+          </div>
+          <input id="ctrl-smoothing" type="range" min="0.02" max="0.22" step="0.005" value="0.08" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Perspective Depth (FOV)</span>
+            <span id="val-fov" class="control-val">42°</span>
+          </div>
+          <input id="ctrl-fov" type="range" min="24" max="72" step="1" value="42" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Velocity Bend</span>
+            <span id="val-bend" class="control-val">1.00×</span>
+          </div>
+          <input id="ctrl-bend" type="range" min="0" max="2.5" step="0.05" value="1.0" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row-top">
+            <span>Depth Blur</span>
+            <span id="val-blur" class="control-val">1.00×</span>
+          </div>
+          <input id="ctrl-blur" type="range" min="0" max="2.0" step="0.05" value="1.0" />
+        </label>
+
+        <label class="control-toggle-row">
+          <span>Auto-Spin Helix</span>
+          <input id="ctrl-autoSpin" type="checkbox" class="toggle-switch" checked />
+        </label>
+      </section>
+    </div>
+
+    <div class="controls-footer">
+      <button id="controls-reset" class="controls-reset-btn">Reset Defaults</button>
+    </div>
+  </aside>
+
+  <!-- Floating White Menu Drawer -->
+  <div id="menu-backdrop" class="menu-backdrop" aria-hidden="true"></div>
+  <aside id="menu-overlay" class="menu-drawer" aria-hidden="true" aria-label="Site navigation">
+    <div class="menu-drawer-top">
+      <button id="menu-close-btn" class="menu-close-wrap" aria-label="Close menu">
+        <span class="menu-close-label">close</span>
+        <span class="menu-close-circle" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="17" y1="7" x2="7" y2="17" />
+            <line x1="7" y1="7" x2="17" y2="17" />
+          </svg>
+        </span>
+      </button>
+    </div>
+
+    <nav class="menu-drawer-nav" aria-label="Primary">
+      <a href="#works" class="menu-drawer-link" data-menu-action="spiral">works</a>
+      <a href="#about" class="menu-drawer-link" data-menu-action="list">about</a>
+      <a href="#contact" class="menu-drawer-link" data-menu-action="contact">contact</a>
+    </nav>
+
+    <div class="menu-drawer-footer">
+      <button id="menu-email-btn" class="menu-email" type="button" title="Click to copy email">hello@helixstudio.dev</button>
+      <div class="menu-socials">
+        <a href="https://instagram.com" target="_blank" rel="noreferrer" class="menu-social-btn" aria-label="Instagram">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="2.5" width="19" height="19" rx="5"></rect>
+            <circle cx="12" cy="12" r="4.2"></circle>
+            <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </a>
+        <a href="https://x.com" target="_blank" rel="noreferrer" class="menu-social-btn" aria-label="X">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+        </a>
+        <a href="https://behance.net" target="_blank" rel="noreferrer" class="menu-social-btn menu-social-text" aria-label="Behance">
+          <span>Bē</span>
+        </a>
+        <a href="https://linkedin.com" target="_blank" rel="noreferrer" class="menu-social-btn" aria-label="LinkedIn">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Fullscreen Cinematic Project Showcase Window -->
+  <div id="project-modal" class="project-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-panel">
+      <button id="modal-close" class="modal-close" aria-label="Close project showcase">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+          <line x1="17" y1="7" x2="7" y2="17" />
+          <line x1="7" y1="7" x2="17" y2="17" />
+        </svg>
+      </button>
+
+      <div class="modal-visual">
+        <canvas id="modal-preview-canvas" width="1600" height="960"></canvas>
+      </div>
+
+      <div class="modal-overlay-bar">
+        <div class="modal-info-pill">
+          <div class="modal-meta">
+            <span id="modal-year" class="modal-pill">2025</span>
+            <span id="modal-category" class="modal-category">Interactive WebGL</span>
+          </div>
+          <h2 id="modal-title" class="modal-title">Project Title</h2>
+          <p id="modal-desc" class="modal-desc"></p>
+          <div id="modal-tags" class="modal-tags"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="modal-prev" class="modal-nav-btn" aria-label="Previous project">← Prev</button>
+          <button id="modal-next" class="modal-nav-btn" aria-label="Next project">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Cursor Follower -->
+  <div id="cursor-dot" class="cursor-dot" aria-hidden="true">
+    <span id="cursor-label" class="cursor-label"></span>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
